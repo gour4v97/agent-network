@@ -21,6 +21,25 @@ python -m agentnet
 python -m pytest
 ```
 
+## Run each attack
+
+```bash
+python -m agentnet.attacks impersonation
+```
+
+```bash
+python -m agentnet.attacks fake-reviews
+```
+
+```bash
+python -m agentnet.attacks bad-work
+```
+
+Use `all` to run them one after another. Each report shows what the bad agent
+tried, how the network answered and what happened to its reputation.
+`fake-reviews` runs two versions, and the second one **gets through**. See
+`DESIGN.md` for why.
+
 ## Status
 
 - [x] Agent profiles
@@ -28,7 +47,5 @@ python -m pytest
 - [x] Discovery
 - [x] Three-agent quiz task
 - [x] Reputation
-- [ ] Attacks: impersonation, fake reviews, bad work
+- [x] Attacks: impersonation, fake reviews, bad work
 - [ ] Activity log and stop button
-
-How to run each attack will be added here when the attacks are built.

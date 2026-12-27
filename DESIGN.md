@@ -17,10 +17,16 @@ Why it is hard to cheat:
 - Only the last 5 reviews from one owner count, so one friend can't lift a score past 0.86.
 - The coordinator solves the quiz itself before reviewing, so a lying checker loses score too.
 
-## Attacks and defences (planned unless marked built)
-- Impersonation: every message is signed and carries a one-time number (signing and registry built; attack script not yet).
-- Fake reviews: the rules above (built; attack script not yet).
-- Bad work: the checker and coordinator verify answers before any credit is given (built; attack script not yet).
+## Attack results
+| Attack | Result | Bad agent's score |
+|---|---|---|
+| Impersonation | Blocked: 5 of 5 attempts refused (taken name, wrong key, changed message, repeated message, forged review) | 0.50 -> 0.50 |
+| Fake reviews, new accounts | Blocked: 0 of 20 reviews counted | 0.50 -> 0.50 |
+| Fake reviews, patient account | **Got through**: score was lifted to 0.83 and won one task, whose bad work was refused | 0.50 -> 0.83 -> 0.71 |
+| Bad work | Blocked: one wrong answer in five was caught and the next task went elsewhere | 0.50 -> 0.33 |
+
+- An impersonator's score doesn't drop, because a forged message can't prove who sent it. Punishing the name on it would hurt the victim.
+- The patient account does honest work first, so its later praise counts. The network can't tell that two owner names are one person. A real fix needs verified owners.
 
 ## Known limits
 - An account that first does honest work for the founder can then lift its friends' scores.
