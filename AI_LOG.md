@@ -8,3 +8,4 @@
 | 27 Dec, evening | Discovery, quiz writer and checker, three-agent task and tests | | |
 | 27 Dec, evening | Reputation score, signed receipts and reviews, tests | Its draft rule "new accounts carry no weight" meant nobody could ever earn trust, because everyone starts new | Added founders as the starting point of trust |
 | 27 Dec, evening | The three attacks and their reports | The reputation design it wrote can be beaten by an account that earns trust first | Kept the hole visible as its own attack report |
+| 27 Dec, evening | Activity log, stop switch, web page and tests | Its first version let a stopped coordinator still choose partners | Added a check and a test for it |

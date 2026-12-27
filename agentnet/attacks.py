@@ -194,8 +194,9 @@ def bad_work() -> list[Report]:
     score = network.reputation.score
     report = Report("Bad work", "to hand in a quiz with one wrong answer as done",
                     before=score(BAD))
+    already_logged = len(network.log.entries())
     first = network.quiz()
-    report.events += first.steps
+    report.events += map(str, network.log.entries()[already_logged:])
     report.after = score(BAD)
     second = network.quiz()
     report.events.append(f"The next task went to: {second.writer}")

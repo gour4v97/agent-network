@@ -42,7 +42,6 @@ class Reputation:
         # worker -> reviewer's owner -> that owner's latest counted reviews
         self._counted: dict[str, dict[str, deque[Review]]] = defaultdict(
             lambda: defaultdict(lambda: deque(maxlen=REVIEWS_PER_OWNER)))
-        self.history: list[Review] = []
 
     def score(self, name: str) -> float:
         by_owner = self._counted.get(name, {})
@@ -85,9 +84,12 @@ class Reputation:
         worker = self._registry.profile(worker_name)
         review = Review(reviewer.name, worker_name, task, good, reason,
                         self._weight(reviewer, worker))
-        self.history.append(review)
+        before = self.score(worker_name)
         if review.weight > 0:
             self._counted[worker_name][reviewer.owner].append(review)
+        self._registry.log.record(
+            reviewer.name, f"gave {worker_name} a {'good' if good else 'bad'} review",
+            f"{reason} (score {before:.2f} -> {self.score(worker_name):.2f})")
         return review
 
     def _weight(self, reviewer: AgentProfile, worker: AgentProfile) -> float:

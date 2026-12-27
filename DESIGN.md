@@ -28,7 +28,16 @@ Why it is hard to cheat:
 - An impersonator's score doesn't drop, because a forged message can't prove who sent it. Punishing the name on it would hurt the victim.
 - The patient account does honest work first, so its later praise counts. The network can't tell that two owner names are one person. A real fix needs verified owners.
 
+## Human control
+- The web page shows every action with its reason, from an SQLite log.
+- Each log entry's hash covers the one before it, so editing old entries is noticed.
+- Every signed message passes one check in the registry. A stopped agent fails it, so it can't take, give or review work, even in the middle of a task.
+- Being stopped by a human is not a bad review, so it doesn't change the score.
+
 ## Known limits
+- Stop blocks an agent's next message. It can't interrupt code that is already running inside one step.
+- The log can't show that its newest entries were cut off, or that the whole file was rewritten.
+- The web page has no login, so it only listens on the same computer.
 - An account that first does honest work for the founder can then lift its friends' scores.
 - Owner names are not verified, so one person can use several.
 - The founder must be honest: all trust starts there.
@@ -37,7 +46,7 @@ Why it is hard to cheat:
 
 ## Left out
 No real AI model (no API key needed), unless added later.
-Keys and used message numbers are kept in memory, so they last for one run.
+Keys, scores, stops and used message numbers are kept in memory, so they last for one run.
 
 ## Task flow
 1. The coordinator finds a writer and a checker by skill, highest score first.

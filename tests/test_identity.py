@@ -71,4 +71,5 @@ def test_unknown_sender_fails():
     registry, _ = network()
     stranger = Agent(AgentProfile("stranger", "owner-x", (), ()))
     rejected(registry, stranger.sign("coordinator", "work", {}), "unknown sender")
-    assert registry.rejections == [("stranger", "unknown sender")]
+    entry = registry.log.entries()[-1]
+    assert (entry.actor, entry.why) == ("network", "unknown sender")

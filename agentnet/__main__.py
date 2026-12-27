@@ -10,8 +10,8 @@ for p in network.registry.profiles():
 result = network.quiz()
 
 print("\nWhat happened:")
-for step in result.steps:
-    print(f"  {step}")
+for entry in network.log.entries():
+    print(f"  {entry}")
 
 if result.accepted:
     print("\nFinished quiz:")

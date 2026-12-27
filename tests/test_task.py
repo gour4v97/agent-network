@@ -36,7 +36,7 @@ def test_three_agents_finish_the_quiz():
     assert result.accepted
     assert (result.writer, result.checker) == ("writer", "checker")
     assert len(result.questions) == 5
-    assert registry.rejections == []
+    assert not any("refused" in e.action for e in registry.log.entries())
 
 
 def test_discovery_picks_the_higher_score():

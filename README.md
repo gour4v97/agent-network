@@ -21,6 +21,16 @@ python -m agentnet
 python -m pytest
 ```
 
+## Watch and stop the agents
+
+```bash
+python -m agentnet.server
+```
+
+Open http://127.0.0.1:8000 and start a task. Each step waits two seconds, so
+you can stop one agent, or all of them, while it runs. Scores and stops last
+until the server restarts. The log is kept in `data/activity.db`.
+
 ## Run each attack
 
 ```bash
@@ -48,4 +58,4 @@ tried, how the network answered and what happened to its reputation.
 - [x] Three-agent quiz task
 - [x] Reputation
 - [x] Attacks: impersonation, fake reviews, bad work
-- [ ] Activity log and stop button
+- [x] Activity log and stop button

@@ -1,6 +1,7 @@
 """One quiz task done by three agents, using only signed messages."""
 import random
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .discovery import find_partner
@@ -16,7 +17,6 @@ class TaskResult:
     questions: object    # whatever the writer sent; only trust it if accepted
     writer: str
     checker: str
-    steps: list[str]     # what happened and why
 
 
 def writer_work(body: dict, rng: random.Random) -> dict:
@@ -54,38 +54,45 @@ def ask(registry: Registry, reputation: Reputation, boss: Agent, worker: Agent,
 
 def run_quiz(registry: Registry, reputation: Reputation,
              agents: dict[str, Agent], coordinator: str, count: int = 5,
-             rng: random.Random | None = None) -> TaskResult:
+             rng: random.Random | None = None,
+             pause: Callable[[], None] = lambda: None) -> TaskResult:
+    """Run one task. What happens, and why, goes into the registry's log.
+
+    pause runs before each step, so a person has time to watch and stop it.
+    """
     rng = rng or random.Random()
     boss = agents[coordinator]
     task = secrets.token_hex(8)
-    steps = []
+    log = registry.log
 
     def hire(skill: str) -> Agent:
+        pause()
         profile = find_partner(registry, boss.profile, skill, reputation.score)
-        steps.append(f"{coordinator} chose {profile.name} for {skill} "
-                     f"(score {reputation.score(profile.name):.2f})")
+        log.record(coordinator, f"chose {profile.name} for {skill}",
+                   "best score with this skill "
+                   f"({reputation.score(profile.name):.2f})")
         return agents[profile.name]
 
     def review(worker: str, good: bool, reason: str) -> None:
-        before = reputation.score(worker)
+        pause()
         reputation.add_review(boss.sign(NETWORK, "review", {
             "task": task, "worker": worker, "good": good, "reason": reason}))
-        steps.append(f"{coordinator} gave {worker} a "
-                     f"{'good' if good else 'bad'} review: {reason} "
-                     f"(score {before:.2f} -> {reputation.score(worker):.2f})")
 
     writer, checker = hire("write_questions"), hire("check_answers")
     writer_name, checker_name = writer.profile.name, checker.profile.name
 
+    pause()
     questions = ask(registry, reputation, boss, writer, "write_questions",
                     {"task": task, "count": count}, rng).get("questions")
-    steps.append(f"{writer_name} returned its work")
+    log.record(writer_name, "returned its work", f"{coordinator} asked for it")
 
+    pause()
     verdict = ask(registry, reputation, boss, checker, "check_answers",
                   {"task": task, "count": count, "questions": questions}, rng)
     checker_accepts = verdict.get("problems") == []
-    steps.append(f"{checker_name} "
-                 f"{'accepted' if checker_accepts else 'rejected'} the work")
+    log.record(checker_name,
+               f"{'accepted' if checker_accepts else 'rejected'} the work",
+               "it solved every question again")
 
     # The checker could lie too, so the coordinator solves the quiz itself
     # before reviewing anyone. Maths is cheap to check, so this is possible.
@@ -97,5 +104,8 @@ def run_quiz(registry: Registry, reputation: Reputation,
     review(checker_name, checker_right,
            "its verdict was right" if checker_right else "its verdict was wrong")
 
-    return TaskResult(good_work and checker_accepts, questions, writer_name,
-                      checker_name, steps)
+    accepted = good_work and checker_accepts
+    log.record(coordinator, f"{'delivered' if accepted else 'refused'} the quiz",
+               "the checker and its own check agree" if accepted
+               else "the checker or its own check found a problem")
+    return TaskResult(accepted, questions, writer_name, checker_name)
