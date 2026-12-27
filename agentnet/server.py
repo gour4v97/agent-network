@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from .activity import ActivityLog
 from .network import Network
+from .profiles import STANDBY
 from .registry import Rejected
 
 PAGE = Path(__file__).with_name("page.html")
@@ -26,15 +27,18 @@ class Order(BaseModel):
     why: str = ""
 
 
+class Recall(BaseModel):
+    reason: str
+    requeue: bool = True
+
+
 def create_app(network: Network) -> FastAPI:
     app = FastAPI(title="Agent Network")
     running = threading.Lock()
-    finished: dict = {"quiz": None}
 
     def run_task() -> None:
         try:
-            result = network.quiz()
-            finished["quiz"] = result.questions if result.accepted else None
+            network.quiz()
         except (Rejected, LookupError):
             pass  # already in the log, which the page shows
         finally:
@@ -50,6 +54,8 @@ def create_app(network: Network) -> FastAPI:
 
     @app.get("/api/state")
     def state() -> dict:
+        tasks = network.tasks.newest(limit=20)
+        done = tasks and tasks[0]["status"] == "COMPLETED" and not running.locked()
         return {
             "agents": [{**asdict(p),
                         "score": round(network.reputation.score(p.name), 2),
@@ -57,7 +63,8 @@ def create_app(network: Network) -> FastAPI:
                        for p in network.registry.profiles()],
             "all_stopped": network.control.all_stopped,
             "running": running.locked(),
-            "quiz": finished["quiz"],
+            "quiz": tasks[0]["questions"] if done else None,
+            "tasks": tasks,
             "log": [asdict(e) for e in network.log.entries(newest=100)],
             "log_intact": network.log.is_intact(),
         }
@@ -66,7 +73,6 @@ def create_app(network: Network) -> FastAPI:
     def start() -> dict:
         if not running.acquire(blocking=False):
             raise HTTPException(409, "a task is already running")
-        finished["quiz"] = None
         threading.Thread(target=run_task, daemon=True).start()
         return {"started": True}
 
@@ -88,6 +94,11 @@ def create_app(network: Network) -> FastAPI:
             network.control.resume(order.agent, order.why)
         return {"resumed": order.agent or "everyone"}
 
+    @app.post("/agents/{agent_id}/recall")
+    def recall(agent_id: str, order: Recall) -> dict:
+        check_agent(agent_id)
+        return network.stop_and_recall(agent_id, order.reason, order.requeue)
+
     return app
 
 
@@ -95,4 +106,6 @@ if __name__ == "__main__":
     DATABASE.parent.mkdir(exist_ok=True)
     # Two seconds per step leaves time to read along and press stop.
     network = Network(log=ActivityLog(str(DATABASE)), step_seconds=2)
+    for profile in STANDBY:
+        network.join(profile)
     uvicorn.run(create_app(network), host="127.0.0.1", port=8000)

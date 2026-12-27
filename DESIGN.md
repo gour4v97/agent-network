@@ -34,7 +34,22 @@ Why it is hard to cheat:
 - Every signed message passes one check in the registry. A stopped agent fails it, so it can't take, give or review work, even in the middle of a task.
 - Being stopped by a human is not a bad review, so it doesn't change the score.
 
+## Stop & Recall
+A stop button prevents future damage. Stop & Recall also cleans up what is already out:
+1. Stop the agent, so it can't do more.
+2. In one database transaction, mark its finished and running tasks `RECALLED` and its reviews `revoked`.
+3. Do each recalled task again. Discovery skips the stopped agent, and the new task remembers the one it replaces.
+4. Write one `AGENT_RECALLED` entry with the reason and the counts, and return a receipt.
+
+- No row is deleted. Scores are always worked out from the reviews that still count, so nothing is subtracted by hand.
+- Pressing it twice is safe, because only tasks and reviews that are not recalled yet are found.
+- A running task notices the recall at its next step and is never delivered.
+- It cleans up after the patient attack: recalling the friend account takes mallory from 0.83 back to 0.50 (tested).
+
 ## Known limits
+- Stop & Recall needs a person to notice the problem. It can't undo anything outside the network, such as an email.
+- It doesn't lower the recalled agent's own score, and doesn't reach reviews by others who gained trust from it.
+- If no healthy agent has the skill, the replacement ends early and the receipt says so. It is not tried again.
 - Stop blocks an agent's next message. It can't interrupt code that is already running inside one step.
 - The log can't show that its newest entries were cut off, or that the whole file was rewritten.
 - The web page has no login, so it only listens on the same computer.
@@ -46,7 +61,8 @@ Why it is hard to cheat:
 
 ## Left out
 No real AI model (no API key needed), unless added later.
-Keys, scores, stops and used message numbers are kept in memory, so they last for one run.
+Keys, stops and used message numbers are kept in memory, so they last for one run.
+Reviews and tasks from earlier runs stay in the database but don't count, because agents get new keys on each run.
 
 ## Task flow
 1. The coordinator finds a writer and a checker by skill, highest score first.

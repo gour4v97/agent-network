@@ -6,9 +6,9 @@ from agentnet.discovery import find_partner
 from agentnet.identity import Agent
 from agentnet.profiles import AGENTS, AgentProfile
 from agentnet.quiz import check_questions, write_questions
-from agentnet.registry import Registry
+from agentnet.registry import Registry, Stopped
 from agentnet.reputation import Reputation
-from agentnet.task import run_quiz
+from agentnet.task import Tasks, run_quiz
 
 COORDINATOR = AGENTS[0]
 
@@ -74,3 +74,54 @@ def test_checker_rejects_repeats_and_accepts_good_work():
     item = {"question": "What is 2 + 2?", "answer": 4}
     assert check_questions([item, item], 2)
     assert check_questions(write_questions(20, random.Random(2)), 20) == []
+
+
+def quiz(registry, agents, tasks, **options):
+    return run_quiz(registry, Reputation(registry, {"coordinator"}), agents,
+                    "coordinator", rng=random.Random(1), tasks=tasks, **options)
+
+
+def test_recalled_tasks_are_marked_once_and_kept():
+    registry, agents = network()
+    tasks = Tasks(registry.log.db)
+    done = quiz(registry, agents, tasks, count=3)
+    assert tasks.get(done.task)["status"] == "COMPLETED"
+
+    assert tasks.recall_tasks_by("writer") == [
+        {"task_id": done.task, "coordinator": "coordinator", "count": 3}]
+    row = tasks.get(done.task)
+    assert (row["status"], row["recalled_by_agent"]) == ("RECALLED", "writer")
+    assert row["questions"] == done.questions  # still there for the audit
+    assert tasks.recall_tasks_by("writer") == []
+    assert tasks.recall_tasks_by("checker") == []
+
+
+def test_refused_work_is_not_recalled():
+    registry, agents = network()
+    agents["writer"].behaviour = lambda body, rng: {"questions": []}
+    tasks = Tasks(registry.log.db)
+    refused = quiz(registry, agents, tasks)
+    assert tasks.get(refused.task)["status"] == "REFUSED"
+    assert tasks.recall_tasks_by("writer") == []
+
+
+def test_a_task_recalled_while_running_is_never_delivered():
+    registry, agents = network()
+    tasks = Tasks(registry.log.db)
+
+    def recalled_while_checking(body, rng):
+        assert len(tasks.recall_tasks_by("writer")) == 1
+        return {"problems": []}
+
+    agents["checker"].behaviour = recalled_while_checking
+    with pytest.raises(Stopped, match="recalled"):
+        quiz(registry, agents, tasks)
+    assert tasks.newest()[0]["status"] == "RECALLED"
+
+
+def test_a_replacement_remembers_the_task_it_replaces():
+    registry, agents = network()
+    tasks = Tasks(registry.log.db)
+    first = quiz(registry, agents, tasks)
+    second = quiz(registry, agents, tasks, parent=first.task)
+    assert tasks.get(second.task)["parent_task_id"] == first.task

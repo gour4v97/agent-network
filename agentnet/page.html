@@ -25,6 +25,13 @@
   .score, time { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .muted, time { color: var(--muted); } .good { color: var(--good); }
   .bad { color: var(--stop); font-weight: 600; }
+  .actions { display: flex; gap: .5rem; } .actions button { white-space: nowrap; }
+  .badge { font-size: .8rem; font-weight: 600; padding: .1rem .5rem; border-radius: 4px;
+           border: 1px solid currentColor; white-space: nowrap; }
+  #receipt { margin-top: 1rem; padding: .75rem 1rem; border-radius: 6px;
+             border: 1px solid light-dark(#d9a400, #b98d10);
+             background: light-dark(#fff6d9, #33290a); }
+  #receipt h2 { margin: 0; } #receipt ul { margin: .5rem 0; padding-left: 1.25rem; }
 </style>
 </head>
 <body>
@@ -36,6 +43,12 @@
   <button id="all" class="stop">Stop every agent</button>
 </div>
 
+<div id="receipt" role="alert" hidden>
+  <h2 id="receipt-title"></h2>
+  <ul id="receipt-lines"></ul>
+  <button id="receipt-close">Close</button>
+</div>
+
 <h2>Agents</h2>
 <div class="scroll"><table>
   <thead><tr><th>Name</th><th>Owner</th><th>Can do</th><th>Allowed to</th><th>Score</th><th></th></tr></thead>
@@ -43,6 +56,12 @@
 </table></div>
 
 <div id="quiz-box" hidden><h2>Finished quiz</h2><ol id="quiz"></ol></div>
+
+<h2>Tasks</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Task</th><th>Status</th><th>Writer</th><th>Checker</th><th>Replaces</th></tr></thead>
+  <tbody id="tasks"></tbody>
+</table></div>
 
 <h2>What happened and why</h2>
 <div id="intact"></div>
@@ -73,6 +92,43 @@ async function send(action, order = {}) {
   if (action !== "start") $("why").value = "";
   refresh();
 }
+const short = id => id ? id.slice(0, 6) : "-";
+const count = (n, thing) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+const signed = n => (n > 0 ? "+" : "") + n.toFixed(2);
+
+function showReceipt(title, lines) {
+  $("receipt-title").textContent = title;
+  $("receipt-lines").replaceChildren(...lines.map(text => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+  $("receipt").hidden = false;
+}
+async function recall(name) {
+  const response = await fetch(`/agents/${encodeURIComponent(name)}/recall`, { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: $("why").value }) });
+  if (!response.ok) return showReceipt(`Could not recall ${name}`, ["See the server's terminal."]);
+  const r = await response.json(), scores = Object.entries(r.reputation_adjustments);
+  showReceipt(`${r.agent_id} was stopped and recalled`, [
+    `Reason: ${r.reason || "none given"}`,
+    `${count(r.tasks_recalled.length, "task")} recalled` +
+      (r.tasks_recalled.length ? ": " + r.tasks_recalled.map(short).join(", ") : ""),
+    `${count(r.reviews_revoked, "review")} revoked`,
+    "Score changes: " + (scores.map(([who, change]) => `${who} ${signed(change)}`).join(", ") || "none"),
+    ...r.tasks_requeued.map(t => `Task ${short(t.parent_task_id)} was done again as ${short(t.task_id)}: `
+      + `${t.status}, writer ${t.writer || "not found"}, checker ${t.checker || "not found"}`)]);
+  $("why").value = "";
+  refresh();
+}
+function taskRow(task) {
+  const badge = document.createElement("span"), status = cell("");
+  badge.textContent = task.status;
+  badge.className = "badge " + ({ RECALLED: "bad", REFUSED: "bad", COMPLETED: "good" }[task.status] || "muted");
+  status.append(badge);
+  return row(cell(short(task.task_id)), status, cell(task.writer || "-"),
+    cell(task.checker || "-"), cell(short(task.parent_task_id)));
+}
 function agentRow(agent) {
   const button = document.createElement("button");
   const action = agent.stopped ? "resume" : "stop";
@@ -81,15 +137,29 @@ function agentRow(agent) {
   button.disabled = allStopped;
   button.setAttribute("aria-label", `${button.textContent} ${agent.name}`);
   button.onclick = () => send(action, { agent: agent.name, why: $("why").value });
-  const last = cell(""); last.append(button);
+  const recallButton = document.createElement("button");
+  recallButton.textContent = "Stop & Recall";
+  recallButton.className = "stop";
+  recallButton.setAttribute("aria-label", `Stop and recall ${agent.name}`);
+  recallButton.onclick = () => { recallButton.disabled = true; recall(agent.name); };
+  const buttons = document.createElement("div"), last = cell("");
+  buttons.className = "actions";
+  buttons.append(button, recallButton); last.append(buttons);
   return row(cell(agent.name + (agent.stopped ? " (stopped)" : ""), agent.stopped ? "bad" : ""),
     cell(agent.owner), cell(words(agent.skills)), cell(words(agent.permissions)),
     cell(agent.score.toFixed(2), "score"), last);
+}
+function recallSummary(why) {
+  const r = JSON.parse(why);
+  return `${r.agent_id}: ${r.reason || "no reason given"} (${count(r.tasks_recalled, "task")} recalled, `
+    + `${count(r.reviews_revoked, "review")} revoked, ${count(r.tasks_requeued, "task")} done again)`;
 }
 function logRow(entry) {
   const time = document.createElement("time"), first = cell("");
   time.textContent = new Date(entry.time * 1000).toLocaleTimeString();
   first.append(time);
+  if (entry.action === "AGENT_RECALLED")
+    return row(first, cell(entry.actor), cell(entry.action, "bad"), cell(recallSummary(entry.why), "muted"));
   return row(first, cell(entry.actor), cell(entry.action.replaceAll("_", " ")), cell(entry.why, "muted"));
 }
 async function refresh() {
@@ -106,6 +176,7 @@ async function refresh() {
   $("all").textContent = allStopped ? "Let agents run again" : "Stop every agent";
   $("all").className = allStopped ? "" : "stop";
   $("agents").replaceChildren(...state.agents.map(agentRow));
+  $("tasks").replaceChildren(...state.tasks.map(taskRow));
   $("quiz-box").hidden = !state.quiz;
   $("quiz").replaceChildren(...(state.quiz || []).map(item => {
     const li = document.createElement("li");
@@ -119,6 +190,7 @@ async function refresh() {
 }
 $("start").onclick = () => send("start");
 $("all").onclick = () => send(allStopped ? "resume" : "stop", { why: $("why").value });
+$("receipt-close").onclick = () => { $("receipt").hidden = true; };
 refresh();
 setInterval(refresh, 500);
 </script>
