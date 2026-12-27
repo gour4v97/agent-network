@@ -11,6 +11,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+On Windows, use `python` instead of `python3`, and activate with `.venv\Scripts\activate`.
+
 ## Run
 
 ```bash
@@ -48,7 +50,7 @@ python -m agentnet.attacks bad-work
 Use `all` to run them one after another. Each report shows what the bad agent
 tried, how the network answered and what happened to its reputation.
 `fake-reviews` runs two versions, and the second one **gets through**. See
-`DESIGN.md` for why.
+`DESIGN.md` for why. The one-page summary is in `ONE_PAGE.md`.
 
 ## Status
 
