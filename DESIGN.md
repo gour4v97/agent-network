@@ -22,3 +22,9 @@ Different owners who do real tasks for each other could still raise their scores
 ## Left out
 No real AI model (no API key needed), unless added later.
 Keys and used message numbers are kept in memory, so they last for one run.
+
+## Task flow
+1. The coordinator finds a writer and a checker by skill, highest score first.
+2. The writer returns questions with answers.
+3. The checker solves each question again and accepts or rejects the work.
+Every request and reply is signed and verified. All agents run in one program.
