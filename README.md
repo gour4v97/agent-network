@@ -24,7 +24,7 @@ python -m pytest
 ## Status
 
 - [x] Agent profiles
-- [ ] Signing keys and registry
+- [x] Signing keys and registry
 - [ ] Discovery
 - [ ] Three-agent quiz task
 - [ ] Reputation
