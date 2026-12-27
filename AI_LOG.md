@@ -1,0 +1,6 @@
+# AI log
+
+| When (IST) | Used AI for | What it got wrong | What I changed or rejected |
+|---|---|---|---|
+| 27 Dec, ~7 PM | Reading the problem and drafting a roadmap | | Rejected a compressed 4-hour plan; kept the 24-hour plan |
+| 27 Dec, evening | Project skeleton, agent profiles, draft design | | |
