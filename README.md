@@ -27,7 +27,7 @@ python -m pytest
 - [x] Signing keys and registry
 - [x] Discovery
 - [x] Three-agent quiz task
-- [ ] Reputation
+- [x] Reputation
 - [ ] Attacks: impersonation, fake reviews, bad work
 - [ ] Activity log and stop button
 

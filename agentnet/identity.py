@@ -6,6 +6,7 @@ Everyone else only sees the public key.
 import json
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -34,8 +35,9 @@ class Message:
 
 
 class Agent:
-    def __init__(self, profile: AgentProfile):
+    def __init__(self, profile: AgentProfile, behaviour: Callable | None = None):
         self.profile = profile
+        self.behaviour = behaviour  # None means the normal work for its skill
         self._private_key = Ed25519PrivateKey.generate()
 
     @property

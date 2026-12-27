@@ -6,3 +6,4 @@
 | 27 Dec, evening | Project skeleton, agent profiles, draft design | | |
 | 27 Dec, evening | Signing keys, signed messages, registry and tests | | |
 | 27 Dec, evening | Discovery, quiz writer and checker, three-agent task and tests | | |
+| 27 Dec, evening | Reputation score, signed receipts and reviews, tests | Its draft rule "new accounts carry no weight" meant nobody could ever earn trust, because everyone starts new | Added founders as the starting point of trust |

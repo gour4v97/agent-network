@@ -7,6 +7,7 @@ from agentnet.identity import Agent
 from agentnet.profiles import AGENTS, AgentProfile
 from agentnet.quiz import check_questions, write_questions
 from agentnet.registry import Registry
+from agentnet.reputation import Reputation
 from agentnet.task import run_quiz
 
 COORDINATOR = AGENTS[0]
@@ -20,13 +21,18 @@ def network(*extra):
     return registry, agents
 
 
+def same_score(name):
+    return 0.5
+
+
 def rival(name, owner):
     return AgentProfile(name, owner, ("write_questions",), ("submit_work",))
 
 
 def test_three_agents_finish_the_quiz():
     registry, agents = network()
-    result = run_quiz(registry, agents, "coordinator", rng=random.Random(1))
+    result = run_quiz(registry, Reputation(registry, {"coordinator"}), agents,
+                      "coordinator", rng=random.Random(1))
     assert result.accepted
     assert (result.writer, result.checker) == ("writer", "checker")
     assert len(result.questions) == 5
@@ -42,14 +48,14 @@ def test_discovery_picks_the_higher_score():
 
 def test_discovery_skips_the_seekers_own_agents():
     registry, _ = network(rival("aaa", COORDINATOR.owner))
-    chosen = find_partner(registry, COORDINATOR, "write_questions")
+    chosen = find_partner(registry, COORDINATOR, "write_questions", same_score)
     assert chosen.name == "writer"
 
 
 def test_discovery_reports_a_missing_skill():
     registry, _ = network()
     with pytest.raises(LookupError):
-        find_partner(registry, COORDINATOR, "translate")
+        find_partner(registry, COORDINATOR, "translate", same_score)
 
 
 @pytest.mark.parametrize("bad", [

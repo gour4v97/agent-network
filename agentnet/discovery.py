@@ -5,13 +5,8 @@ from .profiles import AgentProfile
 from .registry import Registry
 
 
-def neutral_score(name: str) -> float:
-    """Placeholder until reputation is built: everyone is equal."""
-    return 0.5
-
-
 def find_partner(registry: Registry, seeker: AgentProfile, skill: str,
-                 score: Callable[[str], float] = neutral_score) -> AgentProfile:
+                 score: Callable[[str], float]) -> AgentProfile:
     """Best-scoring agent that has the skill and may submit work.
 
     Agents with the seeker's owner are skipped, so nobody hires themselves.
