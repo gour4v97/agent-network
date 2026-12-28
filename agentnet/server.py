@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .activity import ActivityLog
+from .attacks import ATTACKS
 from .network import Network
 from .profiles import STANDBY
 from .registry import Rejected
@@ -98,6 +99,17 @@ def create_app(network: Network) -> FastAPI:
     def recall(agent_id: str, order: Recall) -> dict:
         check_agent(agent_id)
         return network.stop_and_recall(agent_id, order.reason, order.requeue)
+
+    @app.post("/api/attacks/{attack_name}")
+    def run_attack(attack_name: str) -> dict:
+        if attack_name == "all":
+            names = list(ATTACKS)
+        elif attack_name in ATTACKS:
+            names = [attack_name]
+        else:
+            raise HTTPException(404, f"no attack called {attack_name}")
+        reports = [asdict(report) for name in names for report in ATTACKS[name]()]
+        return {"attack": attack_name, "reports": reports}
 
     return app
 

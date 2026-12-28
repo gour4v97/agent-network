@@ -239,3 +239,15 @@ def test_recall_while_the_task_is_running():
     tasks = wait_until_done(client)["tasks"]
     assert [(t["status"], t["writer"]) for t in tasks] == [
         ("COMPLETED", "writer-two"), ("RECALLED", "writer")]
+
+
+def test_attack_endpoint_runs_real_attack_reports():
+    client = TestClient(create_app(Network(seed=1)))
+    res = client.post("/api/attacks/impersonation")
+    assert res.status_code == 200
+    (report,) = res.json()["reports"]
+    assert report["name"] == "Impersonation"
+    assert report["blocked"] is True
+    assert client.post("/api/attacks/all").status_code == 200
+    assert len(client.post("/api/attacks/all").json()["reports"]) == 4
+    assert client.post("/api/attacks/unknown").status_code == 404

@@ -32,6 +32,16 @@
              border: 1px solid light-dark(#d9a400, #b98d10);
              background: light-dark(#fff6d9, #33290a); }
   #receipt h2 { margin: 0; } #receipt ul { margin: .5rem 0; padding-left: 1.25rem; }
+  .attack-card { margin-top: .75rem; padding: .85rem 1rem; border-radius: 6px;
+                 border: 1px solid var(--line); }
+  .attack-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+                 justify-content: space-between; }
+  .attack-head h3 { font-size: 1rem; margin: 0; }
+  .attack-card p { margin: .4rem 0; }
+  .attack-card ul { margin: .4rem 0; padding-left: 1.25rem; }
+  .attack-card li { margin: .15rem 0; }
+  .warn { color: light-dark(#9a6700, #f2c94c); font-weight: 600; }
+  .bar button { min-block-size: 2.25rem; }
 </style>
 </head>
 <body>
@@ -69,6 +79,18 @@
   <thead><tr><th>Time</th><th>Who</th><th>Did what</th><th>Why</th></tr></thead>
   <tbody id="log"></tbody>
 </table></div>
+
+<h2>Attack demos</h2>
+<p class="muted">Runs each real attack in an isolated network (does not change the live agents or scores above).</p>
+<div class="bar">
+  <button type="button" data-attack="impersonation">Impersonation</button>
+  <button type="button" data-attack="fake-reviews">Fake reviews</button>
+  <button type="button" data-attack="bad-work">Bad work</button>
+  <button type="button" data-attack="all">Run all three</button>
+  <button type="button" id="attacks-clear" hidden>Clear</button>
+</div>
+<div id="attack-status" aria-live="polite" class="muted"></div>
+<div id="attack-results"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -188,6 +210,65 @@ async function refresh() {
   $("intact").className = state.log_intact ? "good" : "bad";
   $("log").replaceChildren(...state.log.reverse().map(logRow));
 }
+function attackCard(report) {
+  const card = document.createElement("article");
+  card.className = "attack-card";
+  const head = document.createElement("div");
+  head.className = "attack-head";
+  const title = document.createElement("h3");
+  title.textContent = report.name;
+  const badge = document.createElement("span");
+  badge.textContent = report.blocked ? "BLOCKED" : "GOT THROUGH";
+  badge.className = "badge " + (report.blocked ? "good" : "bad");
+  head.append(title, badge);
+  const tried = document.createElement("p");
+  tried.textContent = `Bad agent tried: ${report.tried}`;
+  const list = document.createElement("ul");
+  for (const event of report.events) {
+    const li = document.createElement("li");
+    li.textContent = event;
+    if (event.includes("REFUSED")) li.className = "good";
+    else if (event.includes("ALLOWED")) li.className = "warn";
+    list.append(li);
+  }
+  const rep = document.createElement("p");
+  rep.className = "score";
+  rep.textContent = `Bad agent's reputation: ${report.before.toFixed(2)} -> ${report.after.toFixed(2)}`;
+  const note = document.createElement("p");
+  note.className = "muted";
+  note.textContent = report.conclusion;
+  card.append(head, tried, list, rep, note);
+  return card;
+}
+async function runAttack(name) {
+  const buttons = [...document.querySelectorAll("[data-attack]")];
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    const response = await fetch(`/api/attacks/${encodeURIComponent(name)}`, { method: "POST" });
+    if (!response.ok) {
+      $("attack-status").textContent = "Could not run attack. See the server's terminal.";
+      return;
+    }
+    const data = await response.json();
+    $("attack-results").replaceChildren(...data.reports.map(attackCard));
+    $("attacks-clear").hidden = false;
+    const blocked = data.reports.filter(r => r.blocked).length;
+    $("attack-status").textContent =
+      `Showing ${count(data.reports.length, "report")} (${blocked} blocked, ${data.reports.length - blocked} got through).`;
+  } catch {
+    $("attack-status").textContent = "The server is not answering.";
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+  }
+}
+for (const button of document.querySelectorAll("[data-attack]")) {
+  button.onclick = () => runAttack(button.dataset.attack);
+}
+$("attacks-clear").onclick = () => {
+  $("attack-results").replaceChildren();
+  $("attack-status").textContent = "";
+  $("attacks-clear").hidden = true;
+};
 $("start").onclick = () => send("start");
 $("all").onclick = () => send(allStopped ? "resume" : "stop", { why: $("why").value });
 $("receipt-close").onclick = () => { $("receipt").hidden = true; };
